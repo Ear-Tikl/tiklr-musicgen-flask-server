@@ -1,6 +1,6 @@
 # EarTikl MusicGen API
 
-Give the API a few prompts and it generates a WAV for each one. Flask uploads the files to Cloudinary and returns their URLs. This is the easiest place to try EarTikl’s text-to-music code directly.
+Give the API a few prompts and it generates a WAV for each one. Flask uploads the files to Cloudinary and returns their URLs.
 
 | Route | What it uses |
 | --- | --- |
@@ -13,7 +13,7 @@ Both routes take `{"prompts": [...]}` and return `{"urls": [...]}`. See [routes.
 
 Use Linux, Python 3.10, Git, and FFmpeg. [The dependency list](requirements.txt) includes PyTorch 2.1 and CUDA 12.1 packages. An NVIDIA GPU is useful for inference, and the Transformers route can fall back to CPU. Expect a model download from Hugging Face on the first run.
 
-Before starting, replace the checked-in Cloudinary values in a local copy of [app/config.py](app/config.py). Read `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` from your environment. Set `TEMP_DIR` to a dedicated, writable directory ending in `/`. The Transformers route clears files from it, so use a directory kept just for generated audio.
+In a local copy of [app/config.py](app/config.py), read the three Cloudinary settings from the environment variables below. Set `TEMP_DIR` to a writable directory ending in `/`. Use it only for generated audio because the Transformers route clears its files.
 
 ```bash
 export CLOUDINARY_CLOUD_NAME='<your-cloud-name>'
@@ -33,7 +33,7 @@ curl 'http://127.0.0.1:8080/generate/AUDIO_CRAFT?duration=5' \
   --data '{"prompts":["Slow jazz piano with brushed drums"]}'
 ```
 
-`GET /` is a quick check that Flask is listening. Python syntax compilation passed. The environment install, generation, and Cloudinary upload steps are from source inspection. Run locally with your own credentials. These routes have no authentication.
+`GET /` checks that Flask is listening. Keep the server local because the routes are unauthenticated. Python syntax compilation passed. The setup and request examples come from the source.
 
 ## Model and code
 

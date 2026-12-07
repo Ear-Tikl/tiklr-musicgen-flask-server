@@ -1,31 +1,55 @@
 # EarTikl MusicGen API
 
-Give the API a few prompts and it generates a WAV for each one. Flask uploads the files to Cloudinary and returns their URLs.
+Send one prompt or a small batch. For each prompt, the service runs Meta’s pretrained MusicGen, saves a WAV, and uploads it to Cloudinary. The response contains links you can open in a browser. [run.py](run.py) starts the Flask app with Waitress, and [routes.py](app/routes.py) handles requests and uploads.
 
-| Route | What it uses |
+## Pick a route
+
+| Route | Model and options |
 | --- | --- |
-| `POST /generate/MUSIC_GEN` | [Transformers](app/audio_gen.py) with `facebook/musicgen-small`. Set `token_len` in the query string to change the generation limit. |
-| `POST /generate/AUDIO_CRAFT` | [AudioCraft](app/audio_craft.py) with MusicGen `small`. Set `duration` in the query string to choose the clip length in seconds. |
+| `GET /` | Returns a greeting. Use this to check the server before trying a model download. |
+| `POST /generate/MUSIC_GEN` | The [Transformers path](app/audio_gen.py) defaults to `facebook/musicgen-small`. Set `token_len` to change the generation limit. It defaults to 256 new tokens. |
+| `POST /generate/AUDIO_CRAFT` | The [AudioCraft path](app/audio_craft.py) defaults to MusicGen `small`. Set `duration` to choose the length in seconds. It defaults to 10. |
 
-Both routes take `{"prompts": [...]}` and return `{"urls": [...]}`. See [routes.py](app/routes.py) for defaults and the optional `model_name` override.
+Both routes take a JSON `prompts` array and respond with a JSON `urls` array. To try a different model, pass `model_name` in the query string using the model names accepted by that route.
 
-## Try a prompt
+## Set up the server
 
-Use Linux, Python 3.10, Git, and FFmpeg. [The dependency list](requirements.txt) includes PyTorch 2.1 and CUDA 12.1 packages. An NVIDIA GPU is useful for inference, and the Transformers route can fall back to CPU. Expect a model download from Hugging Face on the first run.
+Use Linux, Python 3.10, Git, and FFmpeg. [requirements.txt](requirements.txt) records the original environment, including PyTorch 2.1 and CUDA 12.1 packages. An NVIDIA GPU makes inference more practical. The Transformers path also has a CPU fallback. The service downloads weights from Hugging Face on the first request unless they’re already cached.
 
-In a local copy of [app/config.py](app/config.py), read the three Cloudinary settings from the environment variables below. Set `TEMP_DIR` to a writable directory ending in `/`. Use it only for generated audio because the Transformers route clears its files.
+In your local copy of [app/config.py](app/config.py), replace the Cloudinary settings and the `TEMP_DIR` assignment with environment-backed values.
+
+```python
+import os
+
+import cloudinary
+
+cloudinary.config(
+    cloud_name=os.environ["CLOUDINARY_CLOUD_NAME"],
+    api_key=os.environ["CLOUDINARY_API_KEY"],
+    api_secret=os.environ["CLOUDINARY_API_SECRET"],
+    secure=True,
+)
+TEMP_DIR = os.environ["EARTIKL_TEMP_DIR"]
+```
+
+Use an empty directory just for generated audio. The Transformers path removes files from it before saving new results, and both paths can reuse filenames when prompts match.
 
 ```bash
 export CLOUDINARY_CLOUD_NAME='<your-cloud-name>'
 export CLOUDINARY_API_KEY='<your-api-key>'
 export CLOUDINARY_API_SECRET='<your-api-secret>'
+export EARTIKL_TEMP_DIR="$PWD/.eartikl-wavs/"
+mkdir -p "$EARTIKL_TEMP_DIR"
+
 python3.10 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
 waitress-serve --listen=127.0.0.1:8080 run:app
 ```
 
-If Spring is using port 8080, use port 8081 here and in the request.
+If the Spring catalog is already on port 8080, use 8081 here and in the request below. Keep this service on localhost while trying it. The routes don’t require authentication.
+
+## Try a five-second clip
 
 ```bash
 curl 'http://127.0.0.1:8080/generate/AUDIO_CRAFT?duration=5' \
@@ -33,8 +57,8 @@ curl 'http://127.0.0.1:8080/generate/AUDIO_CRAFT?duration=5' \
   --data '{"prompts":["Slow jazz piano with brushed drums"]}'
 ```
 
-`GET /` checks that Flask is listening. Keep the server local because the routes are unauthenticated. Python syntax compilation passed. The setup and request examples come from the source.
+Open the first URL in the response to hear the clip. Python syntax compilation passed locally. The environment setup, model request, and upload example were checked against the source.
 
 ## Model and code
 
-The service uses Meta’s [pretrained MusicGen](https://huggingface.co/facebook/musicgen-small). [AudioCraft v1.3.0](https://github.com/facebookresearch/audiocraft/commit/72cb16f9fb239e9cf03f7bd997198c7d7a67a01c) is pinned in the requirements. The upstream [code is MIT](https://github.com/facebookresearch/audiocraft/blob/main/LICENSE) and [weights are CC BY-NC 4.0](https://github.com/facebookresearch/audiocraft/blob/main/LICENSE_weights). The Flask wrapper has no top-level licence file.
+We use Meta’s [MusicGen Small](https://huggingface.co/facebook/musicgen-small). The requirements pin [AudioCraft v1.3.0](https://github.com/facebookresearch/audiocraft/commit/72cb16f9fb239e9cf03f7bd997198c7d7a67a01c). AudioCraft’s [code is MIT](https://github.com/facebookresearch/audiocraft/blob/72cb16f9fb239e9cf03f7bd997198c7d7a67a01c/LICENSE) and its [weights are CC BY-NC 4.0](https://github.com/facebookresearch/audiocraft/blob/72cb16f9fb239e9cf03f7bd997198c7d7a67a01c/LICENSE_weights). The Flask wrapper has no top-level licence file of its own.
